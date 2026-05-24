@@ -2,6 +2,7 @@ node_modules/
 frames/
 frames-features/
 frames-cta/
-*.webm
+limacell-reel-output.webm
+limacell-reel.webm
 debug-*.png
 limacell-cta-overlay.mov
