@@ -1,0 +1,7 @@
+node_modules/
+frames/
+frames-features/
+frames-cta/
+*.webm
+debug-*.png
+limacell-cta-overlay.mov

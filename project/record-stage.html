@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<title>limacell — Record Stage</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 1080px; height: 1920px; background: transparent; overflow: hidden; }
+  #root { width: 1080px; height: 1920px; position: relative; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="vendor/react.js"></script>
+<script src="vendor/react-dom.js"></script>
+<script src="vendor/babel.min.js"></script>
+
+<!-- animations.jsx base (Easing, clamp, Sprite, TimelineContext) -->
+<script type="text/babel">
+const Easing = {
+  linear: (t) => t,
+  easeInQuad:    (t) => t * t,
+  easeOutQuad:   (t) => t * (2 - t),
+  easeInCubic:    (t) => t * t * t,
+  easeOutCubic:   (t) => (--t) * t * t + 1,
+  easeInOutCubic: (t) => (t < 0.5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1),
+  easeOutBack: (t) => {
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  },
+};
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const TimelineContext = React.createContext({ time: 0, duration: 12, playing: false });
+const useTime = () => React.useContext(TimelineContext).time;
+const useTimeline = () => React.useContext(TimelineContext);
+const SpriteContext = React.createContext({ localTime: 0, progress: 0, duration: 0 });
+const useSprite = () => React.useContext(SpriteContext);
+function Sprite({ start = 0, end = Infinity, children, keepMounted = false }) {
+  const { time } = useTimeline();
+  const visible = time >= start && time <= end;
+  if (!visible && !keepMounted) return null;
+  const duration = end - start;
+  const localTime = Math.max(0, time - start);
+  const progress = duration > 0 && isFinite(duration) ? clamp(localTime / duration, 0, 1) : 0;
+  const value = { localTime, progress, duration, visible };
+  return <SpriteContext.Provider value={value}>{typeof children === 'function' ? children(value) : children}</SpriteContext.Provider>;
+}
+Object.assign(window, { Easing, clamp, TimelineContext, useTime, useTimeline, SpriteContext, useSprite, Sprite });
+</script>
+
+<!-- scenes shared helpers -->
+<script type="text/babel">
+const GREEN = '#C8F12F';
+const BG = '#0a0a0a';
+const WHITE = '#FFFFFF';
+const popEase = (t) => {
+  if (t <= 0) return 0; if (t >= 1) return 1;
+  return 1 - Math.exp(-5 * t) * Math.cos(t * 8.5);
+};
+function WordsPop({ words, baseStart = 0, perWord = 0.15, x, y, fontSize = 120, color = WHITE, accentIndices = [], align = 'center' }) {
+  const { localTime } = useSprite();
+  return (
+    <div style={{ position: 'absolute', left: x, top: y, transform: `translate(${align === 'center' ? '-50%' : '0'}, 0)`, display: 'flex', flexWrap: 'nowrap', gap: `0 ${Math.round(fontSize * 0.16)}px`, whiteSpace: 'nowrap', justifyContent: align === 'center' ? 'center' : 'flex-start', alignItems: 'baseline' }}>
+      {words.map((w, i) => {
+        const wordStart = baseStart + i * perWord;
+        const t = clamp((localTime - wordStart) / 0.35, 0, 1);
+        const ease = popEase(t);
+        const isAccent = accentIndices.includes(i);
+        return <span key={i} style={{ display: 'inline-block', fontFamily: 'Inter, system-ui, sans-serif', fontWeight: 900, fontSize, color: isAccent ? GREEN : color, letterSpacing: '-0.04em', lineHeight: 1, opacity: t > 0 ? 1 : 0, transform: `translateY(${(1 - ease) * 30}px) scale(${0.6 + 0.4 * ease})`, textShadow: isAccent ? `0 0 30px ${GREEN}88` : 'none', willChange: 'transform, opacity' }}>{w}</span>;
+      })}
+    </div>
+  );
+}
+function CountUp({ from, to, start, end, ease = Easing.easeOutCubic, style }) {
+  const t = useTime();
+  let n = from;
+  if (t >= start && t <= end) n = from + (to - from) * ease(clamp((t - start) / (end - start), 0, 1));
+  else if (t > end) n = to;
+  return <span style={style}>{Math.round(n)}</span>;
+}
+Object.assign(window, { GREEN, BG, WHITE, popEase, WordsPop, CountUp });
+</script>
+
+<!-- overlay-scenes (same as production) -->
+<script type="text/babel">
+const { GREEN: _G, BG: _B, WHITE: _W, popEase: _pe, WordsPop: _WP, CountUp: _CU } = window;
+
+function OverlayTopChrome() {
+  const t = useTime();
+  let scene = t >= 7 ? 3 : t >= 4 ? 2 : 1;
+  return (
+    <div style={{ position: 'absolute', top: 60, left: 60, right: 60, display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 18px 10px 12px', background: 'rgba(10,10,10,0.72)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 999 }}>
+        <div style={{ width: 36, height: 36, borderRadius: 10, background: _G, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: `0 0 18px ${_G}66` }}>
+          <div style={{ width: 14, height: 18, background: _B, clipPath: 'polygon(40% 0, 100% 0, 60% 50%, 100% 50%, 0 100%, 40% 50%, 0 50%)' }} />
+        </div>
+        <div style={{ color: _W, fontWeight: 900, fontSize: 26, letterSpacing: '-0.04em' }}>limacell</div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '12px 16px', background: 'rgba(10,10,10,0.72)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 999 }}>
+        {[1,2,3].map(i => <div key={i} style={{ width: i === scene ? 24 : 8, height: 8, borderRadius: 4, background: i === scene ? _G : 'rgba(255,255,255,0.25)', transition: 'all 280ms', boxShadow: i === scene ? `0 0 10px ${_G}88` : 'none' }} />)}
+      </div>
+    </div>
+  );
+}
+
+function OverlayBottomChrome() {
+  const { time, duration } = useTimeline();
+  const pct = clamp((time / duration) * 100, 0, 100);
+  return (
+    <div style={{ position: 'absolute', bottom: 60, left: 60, right: 60, zIndex: 20 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, fontFamily: 'JetBrains Mono, ui-monospace, monospace', color: 'rgba(255,255,255,0.85)', fontSize: 20, fontWeight: 600, letterSpacing: '0.08em' }}>
+        <span><span style={{ color: _G }}>●</span>&nbsp;&nbsp;LIVE&nbsp;&nbsp;{time.toFixed(2).padStart(5,'0')}s</span>
+        <span style={{ color: 'rgba(255,255,255,0.55)' }}>{duration.toFixed(2)}s</span>
+      </div>
+      <div style={{ position: 'relative', height: 4, background: 'rgba(255,255,255,0.18)', borderRadius: 2 }}>
+        <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`, background: _G, borderRadius: 2, boxShadow: `0 0 12px ${_G}88` }} />
+        <div style={{ position: 'absolute', left: `${pct}%`, top: '50%', width: 16, height: 16, marginLeft: -8, marginTop: -8, background: _W, borderRadius: 8, boxShadow: `0 0 16px ${_G}` }} />
+      </div>
+    </div>
+  );
+}
+
+function VehicleChip() {
+  const { localTime } = useSprite();
+  const ease = _pe(clamp(localTime / 0.5, 0, 1));
+  const hoverY = Math.sin(localTime * 2.2) * 4;
+  const wheelRot = localTime * 220;
+  return (
+    <div style={{ position: 'absolute', left: '50%', top: 660, transform: `translate(-50%, 0) translateY(${hoverY}px) scale(${0.5 + 0.5 * ease})`, opacity: ease, transformOrigin: 'center' }}>
+      <div style={{ padding: '36px 40px', background: 'rgba(10,10,10,0.75)', border: `1.5px solid ${_G}44`, borderRadius: 28, boxShadow: `0 0 40px ${_G}22, 0 30px 60px rgba(0,0,0,0.5)` }}>
+        <svg width="540" height="320" viewBox="0 0 720 480" fill="none">
+          <ellipse cx="360" cy="420" rx="240" ry="10" fill={_G} opacity="0.18" />
+          <rect x="80" y="120" width="380" height="240" rx="10" fill="none" stroke={_W} strokeWidth="6" />
+          <line x1="270" y1="130" x2="270" y2="350" stroke={_W} strokeWidth="4" strokeOpacity="0.5" />
+          <rect x="245" y="225" width="14" height="30" fill={_G} />
+          <rect x="281" y="225" width="14" height="30" fill={_G} />
+          <rect x="120" y="100" width="300" height="22" fill={_W} />
+          <text x="135" y="200" fill={_G} fontFamily="Inter,sans-serif" fontWeight="900" fontSize="34" letterSpacing="-1">limacell</text>
+          <line x1="135" y1="215" x2="245" y2="215" stroke={_G} strokeWidth="3" />
+          <text x="135" y="270" fill={_W} opacity="0.55" fontFamily="monospace" fontWeight="500" fontSize="18" letterSpacing="3">CARGO • TR</text>
+          <path d="M 460 360 L 460 200 Q 460 170 490 170 L 580 170 Q 600 170 610 188 L 645 270 Q 650 280 650 295 L 650 360 Z" fill="none" stroke={_W} strokeWidth="6" strokeLinejoin="round" />
+          <path d="M 478 250 L 478 195 Q 478 185 488 185 L 575 185 Q 588 185 595 198 L 622 255 Z" fill={_G} opacity="0.85" />
+          <line x1="525" y1="270" x2="525" y2="360" stroke={_W} strokeWidth="4" strokeOpacity="0.5" />
+          <circle cx="630" cy="320" r="10" fill={_G} />
+          {[160,380,580].map(cx => (
+            <g key={cx} transform={`rotate(${wheelRot} ${cx} 380)`}>
+              <circle cx={cx} cy="380" r="48" fill="#0a0a0a" stroke={_W} strokeWidth="6" />
+              <circle cx={cx} cy="380" r="18" fill={_W} />
+              <line x1={cx} y1="335" x2={cx} y2="425" stroke={_G} strokeWidth="3" />
+              <line x1={cx-45} y1="380" x2={cx+45} y2="380" stroke={_G} strokeWidth="3" />
+            </g>
+          ))}
+          <circle cx="270" cy="450" r="22" fill={_G} />
+          <text x="270" y="460" fill={_B} textAnchor="middle" fontFamily="Inter,sans-serif" fontWeight="900" fontSize="28">3</text>
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+function OldBatteryChip() {
+  const { localTime } = useSprite();
+  const scale = 0.7 + 0.3 * Easing.easeOutCubic(clamp(localTime / 0.6, 0, 1));
+  const wobble = Math.sin(localTime * 1.6) * 1.5;
+  return (
+    <div style={{ position: 'absolute', left: '50%', top: 700, transform: `translate(-50%, 0) scale(${scale}) rotate(${wobble}deg)`, opacity: clamp(localTime / 0.6, 0, 1) }}>
+      <div style={{ padding: '34px 50px', background: 'rgba(10,10,10,0.75)', border: '1.5px solid rgba(255,255,255,0.22)', borderRadius: 28 }}>
+        <svg width="380" height="300" viewBox="0 0 540 420" fill="none">
+          <rect x="120" y="40" width="80" height="40" rx="4" fill="#6a6a6a" />
+          <rect x="340" y="40" width="80" height="40" rx="4" fill="#6a6a6a" />
+          <line x1="160" y1="50" x2="160" y2="70" stroke="#aaa" strokeWidth="4" />
+          <line x1="150" y1="60" x2="170" y2="60" stroke="#aaa" strokeWidth="4" />
+          <line x1="370" y1="60" x2="390" y2="60" stroke="#aaa" strokeWidth="4" />
+          <rect x="80" y="80" width="380" height="280" rx="14" fill="#1a1a1a" stroke="#6a6a6a" strokeWidth="5" />
+          {[155,231,308,385].map(x => <line key={x} x1={x} y1="100" x2={x} y2="340" stroke="#3a3a3a" strokeWidth="3" />)}
+          <rect x="120" y="170" width="300" height="100" rx="6" fill="#2a2a2a" stroke="#4a4a4a" strokeWidth="2" />
+          <text x="270" y="215" textAnchor="middle" fill="#aaa" fontFamily="Inter,sans-serif" fontWeight="900" fontSize="42">GEL</text>
+          <text x="270" y="250" textAnchor="middle" fill="#777" fontFamily="monospace" fontWeight="500" fontSize="16" letterSpacing="3">12V • LEAD-ACID</text>
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+function NewBatteryChip() {
+  const { localTime } = useSprite();
+  const pulse = 0.85 + Math.sin(localTime * 3) * 0.15;
+  const hoverY = Math.sin(localTime * 2.0) * 4;
+  const scale = 0.6 + 0.4 * _pe(clamp(localTime / 0.5, 0, 1));
+  return (
+    <div style={{ position: 'absolute', left: '50%', top: 700, transform: `translate(-50%, 0) scale(${scale}) translateY(${hoverY}px)`, opacity: clamp(localTime / 0.5, 0, 1), filter: `drop-shadow(0 0 ${28 * pulse}px ${_G})` }}>
+      <div style={{ padding: '34px 50px', background: 'rgba(10,10,10,0.75)', border: `1.5px solid ${_G}`, borderRadius: 28, boxShadow: `0 0 40px ${_G}55` }}>
+        <svg width="380" height="300" viewBox="0 0 540 420" fill="none">
+          <ellipse cx="270" cy="220" rx="260" ry="180" fill={_G} opacity={0.10 * pulse} />
+          <rect x="120" y="40" width="80" height="40" rx="4" fill={_G} />
+          <rect x="340" y="40" width="80" height="40" rx="4" fill={_W} />
+          <line x1="160" y1="50" x2="160" y2="70" stroke={_B} strokeWidth="5" />
+          <line x1="150" y1="60" x2="170" y2="60" stroke={_B} strokeWidth="5" />
+          <line x1="370" y1="60" x2="390" y2="60" stroke={_B} strokeWidth="5" />
+          <rect x="80" y="80" width="380" height="280" rx="22" fill={_B} stroke={_G} strokeWidth="5" />
+          {[0,1,2,3,4].map(i => <rect key={i} x={110+i*67} y={120} width="50" height="200" rx="6" fill={_G} opacity={0.4+(Math.sin(localTime*4+i*0.6)+1)*0.3} />)}
+          <path d="M 270 145 L 230 235 L 270 235 L 250 305 L 310 215 L 270 215 Z" fill={_W} stroke={_B} strokeWidth="2" />
+          <rect x="170" y="335" width="200" height="32" rx="16" fill={_G} />
+          <text x="270" y="357" textAnchor="middle" fill={_B} fontFamily="monospace" fontWeight="800" fontSize="14" letterSpacing="3">LiFePO₄ • 12V</text>
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+function NewBatteryChipDelayed({ start }) {
+  const t = useTime();
+  return (
+    <SpriteContext.Provider value={{ localTime: Math.max(0, t - 7 - start), duration: 5 - start, progress: clamp((t - 7 - start) / (5 - start), 0, 1), visible: true }}>
+      <NewBatteryChip />
+    </SpriteContext.Provider>
+  );
+}
+
+function OverlayScene1() {
+  const { localTime } = useSprite();
+  return (
+    <>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 220, textAlign: 'center', opacity: clamp(localTime/0.4,0,1), transform: `translateY(${(1-clamp(localTime/0.4,0,1))*20}px)` }}>
+        <div style={{ display: 'inline-block', padding: '10px 22px', border: `2px solid ${_G}`, borderRadius: 999, color: _G, background: 'rgba(10,10,10,0.7)', fontFamily: 'monospace', fontWeight: 700, fontSize: 22, letterSpacing: '0.2em' }}>SAHNE 01 — ARAÇ</div>
+      </div>
+      <VehicleChip />
+      <_WP words={['3','TEKERLİ']} baseStart={0.8} perWord={0.18} x={540} y={1230} fontSize={140} accentIndices={[0]} />
+      <_WP words={['KARGO','ARACI']} baseStart={1.4} perWord={0.18} x={540} y={1410} fontSize={120} />
+      <div style={{ position: 'absolute', left: 60, right: 60, top: 1620, textAlign: 'center', color: 'rgba(255,255,255,0.85)', fontFamily: 'Inter,system-ui,sans-serif', fontWeight: 500, fontSize: 28, lineHeight: 1.4, opacity: clamp((localTime-2.0)/0.5,0,1) }}>
+        Müşterimizin <span style={{ color: _W, fontWeight: 800 }}>kargo dağıtımı</span> yaptığı araç
+      </div>
+    </>
+  );
+}
+
+function OverlayScene2() {
+  const { localTime } = useSprite();
+  const slideT = Easing.easeOutQuad(clamp(localTime/0.7,0,1));
+  return (
+    <>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 220, textAlign: 'center', opacity: clamp(localTime/0.4,0,1) }}>
+        <div style={{ display: 'inline-block', padding: '10px 22px', border: '2px solid rgba(255,255,255,0.5)', borderRadius: 999, color: 'rgba(255,255,255,0.85)', background: 'rgba(10,10,10,0.7)', fontFamily: 'monospace', fontWeight: 700, fontSize: 22, letterSpacing: '0.2em' }}>SAHNE 02 — ORİJİNAL AKÜ</div>
+      </div>
+      <div style={{ position: 'absolute', inset: 0, transform: `translateX(${(1-slideT)*700}px)`, opacity: slideT }}>
+        <OldBatteryChip />
+      </div>
+      <div style={{ position: 'absolute', left: 540, top: 1130, transform: 'translate(-50%,0)', display: 'flex', alignItems: 'baseline', gap: 14, opacity: clamp((localTime-0.8)/0.5,0,1) }}>
+        <span style={{ fontFamily: 'Inter,system-ui,sans-serif', fontWeight: 900, fontSize: 240, color: 'rgba(255,255,255,0.9)', letterSpacing: '-0.06em', lineHeight: 0.85 }}>45</span>
+        <span style={{ fontFamily: 'Inter,system-ui,sans-serif', fontWeight: 700, fontSize: 72, color: 'rgba(255,255,255,0.55)' }}>Ah</span>
+      </div>
+      <_WP words={['JEL','AKÜ']} baseStart={1.4} perWord={0.25} x={540} y={1420} fontSize={130} color="rgba(255,255,255,0.92)" />
+      <div style={{ position: 'absolute', left: 60, right: 60, top: 1620, textAlign: 'center', color: 'rgba(255,255,255,0.7)', fontFamily: 'monospace', fontWeight: 600, fontSize: 22, letterSpacing: '0.18em', opacity: clamp((localTime-1.8)/0.4,0,1) }}>AĞIR • SINIRLI • ESKİ TEKNOLOJİ</div>
+    </>
+  );
+}
+
+function OverlayScene3() {
+  const { localTime } = useSprite();
+  const qOut = localTime > 1.4;
+  const qT = clamp(localTime/0.45,0,1);
+  const qScale = 1.5 + (1-1.5) * Easing.easeOutBack(qT);
+  const qOpacity = qOut ? clamp(1-(localTime-1.4)/0.3,0,1) : clamp(localTime/0.2,0,1);
+  const batteryStart = 1.3, counterStart = 1.9, counterEnd = 3.0, finalStart = 3.2;
+  const flashT = clamp((localTime-1.3)/0.4,0,1);
+  return (
+    <>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 220, textAlign: 'center', opacity: clamp((localTime-1.8)/0.4,0,1) }}>
+        <div style={{ display: 'inline-block', padding: '10px 22px', background: _G, borderRadius: 999, color: _B, fontFamily: 'monospace', fontWeight: 800, fontSize: 22, letterSpacing: '0.2em', boxShadow: `0 0 24px ${_G}88` }}>SAHNE 03 — ÇÖZÜM</div>
+      </div>
+      <div style={{ position: 'absolute', inset: 0, background: _G, opacity: flashT < 1 ? (1-flashT)*0.85*0.22 : 0, pointerEvents: 'none' }} />
+      {qOpacity > 0 && (
+        <div style={{ position: 'absolute', left: '50%', top: '40%', transform: `translate(-50%,-50%) scale(${qScale})`, opacity: qOpacity, textAlign: 'center', width: '90%' }}>
+          <div style={{ fontFamily: 'Inter,system-ui,sans-serif', fontWeight: 900, fontSize: 170, lineHeight: 0.95, color: _G, letterSpacing: '-0.05em', textShadow: `0 0 40px ${_G}, 0 0 80px ${_G}66` }}>BİZ NE<br/>YAPTIK?</div>
+        </div>
+      )}
+      {localTime >= batteryStart && (
+        <div style={{ position: 'absolute', inset: 0 }}>
+          <Sprite start={0} end={Infinity} keepMounted>
+            <NewBatteryChipDelayed start={batteryStart} />
+          </Sprite>
+        </div>
+      )}
+      {localTime >= counterStart && (
+        <div style={{ position: 'absolute', left: 540, top: 1110, transform: 'translate(-50%,0)', display: 'flex', alignItems: 'baseline', gap: 14 }}>
+          <span style={{ fontFamily: 'Inter,system-ui,sans-serif', fontWeight: 900, fontSize: 280, color: _G, letterSpacing: '-0.06em', lineHeight: 0.85, textShadow: `0 0 40px ${_G}aa`, fontVariantNumeric: 'tabular-nums' }}>
+            <_CU from={45} to={105} start={counterStart} end={counterEnd} ease={Easing.easeOutCubic} style={{ display: 'inline-block', minWidth: '3ch', textAlign: 'right' }} />
+          </span>
+          <span style={{ fontFamily: 'Inter,system-ui,sans-serif', fontWeight: 700, fontSize: 80, color: _W }}>Ah</span>
+        </div>
+      )}
+      {localTime >= finalStart && <_WP words={['LİTYUM','DEMİR','FOSFAT']} baseStart={finalStart} perWord={0.12} x={540} y={1480} fontSize={80} color={_W} />}
+      {localTime >= counterEnd && (
+        <div style={{ position: 'absolute', left: 60, right: 60, top: 1640, opacity: clamp((localTime-counterEnd)/0.4,0,1), display: 'flex', justifyContent: 'center', gap: 12, alignItems: 'center' }}>
+          <span style={{ color: 'rgba(255,255,255,0.7)', fontFamily: 'monospace', fontSize: 24, fontWeight: 700, letterSpacing: '0.1em' }}>+60 Ah</span>
+          <span style={{ color: _G, fontFamily: 'monospace', fontSize: 24, fontWeight: 800, letterSpacing: '0.1em', padding: '4px 12px', background: 'rgba(10,10,10,0.7)', border: `2px solid ${_G}`, borderRadius: 8, boxShadow: `0 0 16px ${_G}55` }}>+%133 KAPASİTE</span>
+        </div>
+      )}
+    </>
+  );
+}
+
+function OverlayTransition({ at, dur = 0.25 }) {
+  const t = useTime();
+  if (t < at - 0.05 || t > at + dur) return null;
+  const local = (t - (at - 0.05)) / (dur + 0.05);
+  const op = local < 0.3 ? local/0.3 : 1 - (local-0.3)/0.7;
+  return <div style={{ position: 'absolute', inset: 0, background: _W, opacity: clamp(op,0,1)*0.35, pointerEvents: 'none', mixBlendMode: 'screen' }} />;
+}
+
+// Root: externally-driven timeline, no video
+function RecordingRoot() {
+  const [time, setTime] = React.useState(0);
+  React.useEffect(() => {
+    window.setAnimTime = setTime;
+    window.animReady = true;
+  }, []);
+  const ctx = React.useMemo(() => ({ time, duration: 12, playing: false, setTime, setPlaying: () => {} }), [time]);
+  return (
+    <TimelineContext.Provider value={ctx}>
+      <div style={{ position: 'absolute', inset: 0, width: 1080, height: 1920, overflow: 'hidden' }}>
+        <OverlayTopChrome />
+        <Sprite start={0} end={4}><OverlayScene1 /></Sprite>
+        <Sprite start={4} end={7}><OverlayScene2 /></Sprite>
+        <Sprite start={7} end={12}><OverlayScene3 /></Sprite>
+        <OverlayTransition at={4} />
+        <OverlayTransition at={7} />
+        <OverlayBottomChrome />
+      </div>
+    </TimelineContext.Provider>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<RecordingRoot />);
+</script>
+</body>
+</html>
